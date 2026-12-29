@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gilla Style - Forest + Settings</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; overflow: hidden; background: #111;
+            font-family: Arial, sans-serif;
+            touch-action: none; color: #fff;
+        }
+        canvas { display: block; }
+        #ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+
+        #crosshair {
+            position: absolute; top: 50%; left: 50%; width: 6px; height: 6px;
+            background: rgba(255,255,255,0.55); border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .joystick {
+            position: absolute; bottom: 36px; width: 130px; height: 130px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.06);
+            border: 2px solid rgba(255,255,255,0.22);
+            pointer-events: auto; touch-action: none; user-select: none; z-index: 10;
+        }
+        #joy-left { left: 36px; }
+        #joy-right { right: 36px; }
+        .joystick-knob {
+            position: absolute; left: 50%; top: 50%;
+            width: 54px; height: 54px; margin-left: -27px; margin-top: -27px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #cfe6ff, #7ea6d8 70%, #5c7fae);
+            box-shadow: 0 0 14px rgba(160,200,255,0.45);
+            pointer-events: none;
+        }
+        .joystick-label {
+            position: absolute; top: -20px; left: 50%; transform: translateX(-50%);
+            color: rgba(255,255,255,0.75); font-size: 11px; letter-spacing: 1px;
+            white-space: nowrap; text-shadow: 1px 1px 2px #000;
+        }
+
+        #climb-btn {
+            position: absolute;
+            bottom: 180px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            background: rgba(60, 180, 80, 0.25);
+            border: 3px solid rgba(110, 255, 130, 0.85);
+            color: #c8ffc8;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            cursor: pointer;
+            pointer-events: auto;
+            touch-action: none;
+            user-select: none;
+            z-index: 20;
+            display: none;
+            text-shadow: 0 0 6px rgba(0,0,0,0.8);
+            box-shadow: 0 0 18px rgba(80,255,120,0.35);
+            transition: background 0.1s, transform 0.1s;
+        }
+        #climb-btn.visible { display: block; }
+        #climb-btn.active {
+            background: rgba(80, 220, 100, 0.65);
+            transform: translateX(-50%) scale(0.94);
+        }
+
+        /* === КНОПКА НАСТРОЕК === */
+        #settings-btn {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.55);
+            border: 2px solid rgba(255,255,255,0.35);
+            color: #fff;
+            font-size: 22px;
+            cursor: pointer;
+            pointer-events: auto;
+            z-index: 30;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s, transform 0.15s;
+        }
+        #settings-btn:hover {
+            background: rgba(255,255,255,0.2);
+            transform: scale(1.05);
+        }
+
+        /* === ОКНО НАСТРОЕК === */
+        #settings-panel {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.75);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 40;
+            pointer-events: auto;
+        }
+        #settings-panel.open { display: flex; }
+
+        .settings-window {
+            width: min(420px, 92vw);
+            background: rgba(20,20,20,0.97);
+            border: 2px solid rgba(255,255,255,0.25);
+            border-radius: 14px;
+            padding: 22px 24px 20px;
+            box-shadow: 0 0 40px rgba(0,0,0,0.8);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .settings-title {
+            font-size: 20px;
+            font-weight: bold;
+            letter-spacing: 3px;
+            text-align: center;
+            margin-bottom: 18px;
+            color: #fff;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+        .settings-section {
+            margin-bottom: 18px;
+        }
+        .settings-section h3 {
+            font-size: 12px;
+            letter-spacing: 2px;
+            color: #aaa;
+            margin: 0 0 10px;
+            text-transform: uppercase;
+        }
+        .settings-options {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .opt-btn {
+            flex: 1 1 auto;
+            min-width: 80px;
+            padding: 10px 8px;
+            background: rgba(255,255,255,0.07);
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            color: #ddd;
+            font-family: inherit;
+            font-size: 12px;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.15s;
+            text-align: center;
+        }
+        .opt-btn:hover {
+            background: rgba(255,255,255,0.15);
+            border-color: rgba(255,255,255,0.5);
+        }
+        .opt-btn.active {
+            background: rgba(80,180,255,0.35);
+            border-color: #9fe0ff;
+            color: #fff;
+            box-shadow: 0 0 12px rgba(80,180,255,0.5);
+        }
+
+        /* Цвета рук */
+        .color-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .color-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.3);
+            cursor: pointer;
+            transition: transform 0.15s, border-color 0.15s;
+            pointer-events: auto;
+        }
+        .color-btn:hover {
+            transform: scale(1.1);
+        }
+        .color-btn.active {
+            border-color: #fff;
+            box-shadow: 0 0 12px rgba(255,255,255,0.7);
+            transform: scale(1.1);
+        }
+
+        /* Кнопка выйти */
+        #settings-close {
+            width: 100%;
+            margin-top: 8px;
+            padding: 13px;
+            background: rgba(255,60,60,0.25);
+            border: 2px solid rgba(255,90,90,0.7);
+            border-radius: 8px;
+            color: #ffb0b0;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: bold;
+            letter-spacing: 3px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        #settings-close:hover {
+            background: rgba(255,60,60,0.45);
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div id="crosshair"></div>
+    </div>
+
+    <div id="joy-left" class="joystick">
+        <div class="joystick-label">L HAND</div>
+        <div class="joystick-knob" id="knob-left"></div>
+    </div>
+    <div id="joy-right" class="joystick">
+        <div class="joystick-label">R HAND</div>
+        <div class="joystick-knob" id="knob-right"></div>
+    </div>
+
+    <button id="climb-btn">ЗАЛЕЗТЬ</button>
+
+    <button id="settings-btn" title="Настройки">⚙</button>
+
+    <!-- ОКНО НАСТРОЕК -->
+    <div id="settings-panel">
+        <div class="settings-window">
+            <div class="settings-title">НАСТРОЙКИ</div>
+
+            <div class="settings-section">
+                <h3>Графика</h3>
+                <div class="settings-options">
+                    <button class="opt-btn" data-quality="low">НИЗКАЯ</button>
+                    <button class="opt-btn active" data-quality="medium">СРЕДНЯЯ</button>
+                    <button class="opt-btn" data-quality="high">ВЫСОКАЯ</button>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h3>Цвет рук</h3>
+                <div class="color-row" id="color-row"></div>
+            </div>
+
+            <button id="settings-close">ВЫЙТИ</button>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb);
+        scene.fog = new THREE.FogExp2(0x87ceeb, 0.008);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const GROUND_Y = 1.2;
+        camera.position.set(0, GROUND_Y, 5);
+        camera.rotation.order = 'YXZ';
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+        dirLight.position.set(20, 40, 20);
+        scene.add(dirLight);
+
+        const MAP_SIZE = 120;
+        const HALF = MAP_SIZE / 2;
+        const PLAYER_RADIUS = 0.4;
+        const LIMIT = HALF - PLAYER_RADIUS;
+
+        function createGroundTexture() {
+            const size = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = size; canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#3d6b2a';
+            ctx.fillRect(0, 0, size, size);
+            for (let i = 0; i < 12000; i++) {
+                const x = Math.random() * size;
+                const y = Math.random() * size;
+                const g = 80 + Math.floor(Math.random() * 80);
+                const r = 30 + Math.floor(Math.random() * 40);
+                const b = 15 + Math.floor(Math.random() * 30);
+                ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.25 + Math.random() * 0.35})`;
+                ctx.fillRect(x, y, 1 + Math.random() * 3, 1 + Math.random() * 4);
+            }
+            for (let i = 0; i < 300; i++) {
+                const x = Math.random() * size;
+                const y = Math.random() * size;
+                const rad = 8 + Math.random() * 30;
+                ctx.fillStyle = `rgba(${40 + Math.random()*30}, ${60 + Math.random()*40}, 20, 0.12)`;
+                ctx.beginPath();
+                ctx.arc(x, y, rad, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(30, 30);
+            tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            return tex;
+        }
+
+        const ground = new THREE.Mesh(
+            new THREE.PlaneGeometry(300, 300, 1, 1),
+            new THREE.MeshStandardMaterial({ map: createGroundTexture(), roughness: 0.95 })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        scene.add(ground);
+
+        const boundaryMat = new THREE.LineBasicMaterial({ color: 0x2a5a1e });
+        const boundaryPoints = [
+            new THREE.Vector3(-HALF, 0.05, -HALF),
+            new THREE.Vector3( HALF, 0.05, -HALF),
+            new THREE.Vector3( HALF, 0.05,  HALF),
+            new THREE.Vector3(-HALF, 0.05,  HALF),
+            new THREE.Vector3(-HALF, 0.05, -HALF)
+        ];
+        const boundaryGeo = new THREE.BufferGeometry().setFromPoints(boundaryPoints);
+        const boundaryLine = new THREE.Line(boundaryGeo, boundaryMat);
+        scene.add(boundaryLine);
+
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.9 });
+        const leafMat  = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.85 });
+        const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x3a9a3a, roughness: 0.85 });
+        const bushMat  = new THREE.MeshStandardMaterial({ color: 0x2a6b2a, roughness: 0.9 });
+        const rockMat  = new THREE.MeshStandardMaterial({ color: 0x6b6b6b, roughness: 0.95 });
+
+        const climbables = [];
+        function addClimbable(x, z, radius, height) {
+            climbables.push({ x, z, radius, height });
+        }
+
+        function createTree(x, z, scale = 1) {
+            const group = new THREE.Group();
+            const trunkH = 4.5 * scale;
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.35 * scale, 0.5 * scale, trunkH, 8),
+                trunkMat
+            );
+            trunk.position.y = trunkH / 2;
+            group.add(trunk);
+
+            const crownPositions = [
+                { x: 0,  y: 5.0, z: 0,    r: 1.6, mat: leafMat },
+                { x: 0.9, y: 4.5, z: 0.4, r: 1.2, mat: leafMat2 },
+                { x: -0.8, y: 4.6, z: -0.5, r: 1.25, mat: leafMat2 },
+                { x: 0.3, y: 5.6, z: -0.6, r: 1.1, mat: leafMat },
+                { x: -0.4, y: 4.2, z: 0.8, r: 1.15, mat: leafMat }
+            ];
+            crownPositions.forEach(c => {
+                const crown = new THREE.Mesh(new THREE.SphereGeometry(c.r * scale, 10, 8), c.mat);
+                crown.position.set(c.x * scale, c.y * scale, c.z * scale);
+                crown.scale.y = 0.85;
+                group.add(crown);
+            });
+            group.position.set(x, 0, z);
+            addClimbable(x, z, 1.3 * scale, 5.5 * scale);
+            return group;
+        }
+
+        function createBush(x, z, scale = 1) {
+            const group = new THREE.Group();
+            for (let i = 0; i < 3; i++) {
+                const b = new THREE.Mesh(new THREE.SphereGeometry(0.6 * scale, 8, 6), bushMat);
+                b.position.set(
+                    (Math.random() - 0.5) * 0.8 * scale,
+                    0.4 * scale,
+                    (Math.random() - 0.5) * 0.8 * scale
+                );
+                b.scale.y = 0.7;
+                group.add(b);
+            }
+            group.position.set(x, 0, z);
+            return group;
+        }
+
+        function createRock(x, z, scale = 1) {
+            const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7 * scale, 0), rockMat);
+            rock.position.set(x, 0.35 * scale, z);
+            rock.rotation.set(Math.random(), Math.random(), Math.random());
+            if (scale > 1.0) addClimbable(x, z, 0.9 * scale, 1.0 * scale);
+            return rock;
+        }
+
+        function createGiantTree() {
+            const group = new THREE.Group();
+            const GIANT_TRUNK_H = 16;
+            const giantTrunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.3, 2.4, GIANT_TRUNK_H, 14),
+                trunkMat
+            );
+            giantTrunk.position.y = GIANT_TRUNK_H / 2;
+            group.add(giantTrunk);
+
+            for (let i = 0; i < 6; i++) {
+                const ang = (i / 6) * Math.PI * 2;
+                const r = 2.8;
+                const root = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 6), trunkMat);
+                root.position.set(Math.cos(ang) * r, 0.5, Math.sin(ang) * r);
+                root.scale.set(1, 0.7, 1);
+                group.add(root);
+            }
+
+            const crownY = GIANT_TRUNK_H - 1.5;
+            const crownPositions = [
+                { x: 0,    y: crownY + 1.5, z: 0,     r: 3.8, mat: leafMat },
+                { x: 4.5,  y: crownY - 0.5, z: 1.5,   r: 3.0, mat: leafMat2 },
+                { x: -4.2, y: crownY - 0.2, z: -1.8,  r: 3.1, mat: leafMat2 },
+                { x: 1.5,  y: crownY + 3.5, z: -2.5,  r: 2.8, mat: leafMat },
+                { x: -2.5, y: crownY + 3.0, z: 2.2,   r: 2.7, mat: leafMat2 },
+                { x: 5.5,  y: crownY + 1.0, z: -2.0,  r: 2.4, mat: leafMat },
+                { x: -5.5, y: crownY + 1.2, z: 2.0,   r: 2.3, mat: leafMat },
+                { x: 2.0,  y: crownY - 2.0, z: 3.5,   r: 2.2, mat: leafMat2 },
+                { x: -2.0, y: crownY - 2.0, z: -3.5,  r: 2.2, mat: leafMat2 }
+            ];
+            crownPositions.forEach(c => {
+                const crown = new THREE.Mesh(new THREE.SphereGeometry(c.r, 12, 10), c.mat);
+                crown.position.set(c.x, c.y, c.z);
+                crown.scale.y = 0.85;
+                group.add(crown);
+            });
+
+            const topPlatform = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.8, 1.8, 0.25, 16),
+                trunkMat
+            );
+            topPlatform.position.y = GIANT_TRUNK_H;
+            group.add(topPlatform);
+
+            const GX = 0, GZ = -20;
+            group.position.set(GX, 0, GZ);
+            addClimbable(GX, GZ, 3.0, GIANT_TRUNK_H);
+            return group;
+        }
+
+        const INNER = HALF - 6;
+        const GIANT_TREE_POS = { x: 0, z: -20 };
+        const GIANT_CLEAR_RADIUS = 9;
+
+        scene.add(createGiantTree());
+
+        const treePositions = [];
+        const TREE_COUNT = 60;
+        for (let i = 0; i < TREE_COUNT; i++) {
+            let x, z, ok;
+            let tries = 0;
+            do {
+                ok = true;
+                x = (Math.random() - 0.5) * INNER * 2;
+                z = (Math.random() - 0.5) * INNER * 2;
+                if (Math.hypot(x - 0, z - 5) < 8) ok = false;
+                if (Math.hypot(x - GIANT_TREE_POS.x, z - GIANT_TREE_POS.z) < GIANT_CLEAR_RADIUS) ok = false;
+                for (const p of treePositions) {
+                    if (Math.hypot(p.x - x, p.z - z) < 6) { ok = false; break; }
+                }
+                tries++;
+            } while (!ok && tries < 20);
+            if (!ok) continue;
+            treePositions.push({ x, z });
+            const scale = 0.8 + Math.random() * 0.7;
+            scene.add(createTree(x, z, scale));
+        }
+
+        for (let i = 0; i < 40; i++) {
+            const x = (Math.random() - 0.5) * INNER * 2;
+            const z = (Math.random() - 0.5) * INNER * 2;
+            if (Math.hypot(x - 0, z - 5) < 4) continue;
+            if (Math.hypot(x - GIANT_TREE_POS.x, z - GIANT_TREE_POS.z) < 5) continue;
+            scene.add(createBush(x, z, 0.7 + Math.random() * 0.6));
+        }
+        for (let i = 0; i < 25; i++) {
+            const x = (Math.random() - 0.5) * INNER * 2;
+            const z = (Math.random() - 0.5) * INNER * 2;
+            if (Math.hypot(x - 0, z - 5) < 4) continue;
+            if (Math.hypot(x - GIANT_TREE_POS.x, z - GIANT_TREE_POS.z) < 5) continue;
+            scene.add(createRock(x, z, 0.6 + Math.random() * 0.9));
+        }
+
+        // === ТРАВА (InstancedMesh — управляется настройками графики) ===
+        const bladeGeo = new THREE.ConeGeometry(0.04, 0.25, 4);
+        const bladeMat = new THREE.MeshStandardMaterial({ color: 0x4fa02a, roughness: 0.9 });
+        const BLADE_MAX = 3000;
+        const blades = new THREE.InstancedMesh(bladeGeo, bladeMat, BLADE_MAX);
+        const dummy = new THREE.Object3D();
+        for (let i = 0; i < BLADE_MAX; i++) {
+            const x = (Math.random() - 0.5) * INNER * 2;
+            const z = (Math.random() - 0.5) * INNER * 2;
+            dummy.position.set(x, 0.12, z);
+            dummy.rotation.y = Math.random() * Math.PI * 2;
+            dummy.scale.set(1, 0.7 + Math.random() * 0.8, 1);
+            dummy.updateMatrix();
+            blades.setMatrixAt(i, dummy.matrix);
+        }
+        blades.instanceMatrix.needsUpdate = true;
+        scene.add(blades);
+
+        const shadowDisc = new THREE.Mesh(
+            new THREE.CircleGeometry(0.45, 24),
+            new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })
+        );
+        shadowDisc.rotation.x = -Math.PI / 2;
+        shadowDisc.position.y = 0.02;
+        scene.add(shadowDisc);
+
+        const handMaterial = new THREE.MeshStandardMaterial({
+            color: 0xff0000,
+            roughness: 0.55,
+            emissive: 
